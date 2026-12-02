@@ -8,7 +8,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('playwright'); // dari npm i playwright, atau NODE_PATH
 const DIR = dirname(fileURLToPath(import.meta.url));
 const TMP = process.env.SCRATCH || '/tmp/claude-0/pemula-build';
 mkdirSync(TMP, { recursive: true });
@@ -176,7 +176,7 @@ for (const v of VIDEOS) {
     const png = join(TMP, `${v.out}-${i + 1}.png`);
     await page.screenshot({ path: png });
     const bottom = await page.evaluate(() => document.querySelector('.main').getBoundingClientRect().bottom);
-    if (bottom > 1170) console.warn('OVERLAP RISK', v.out, i + 1, Math.round(bottom));
+    if (bottom > 1170) throw new Error(`teks melewati footer: ${v.out} slide ${i + 1}`);
     pngs.push(png);
   }
   encode(pngs, v.out);

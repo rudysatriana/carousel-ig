@@ -138,7 +138,12 @@ ${bigPhoto}
 const SEC = 3.6; // detik per slide
 const FADE = 0.4; // detik transisi
 
+// Musik: pakai musik.mp3 di folder ini jika ada, jika tidak pakai nada lembut yang dibuat ffmpeg.
+const MUSIC = join(DIR, 'musik.mp3');
+const AMBIENT = ['-f', 'lavfi', '-i', 'aevalsrc=0.04*(sin(2*PI*262*t)+sin(2*PI*330*t)+sin(2*PI*392*t)):s=44100'];
+
 function encode(pngs, out) {
+  const total = pngs.length * SEC - (pngs.length - 1) * FADE;
   const ins = pngs.flatMap((p) => ['-loop', '1', '-t', String(SEC), '-framerate', '30', '-i', p]);
   let f = '';
   let prev = '[0:v]';
@@ -149,8 +154,13 @@ function encode(pngs, out) {
     prev = `[${lab}]`;
   }
   f += `[vout]format=yuv420p[final]`;
-  execFileSync('ffmpeg', ['-y', '-v', 'error', ...ins, '-filter_complex', f, '-map', '[final]',
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-r', '30', '-movflags', '+faststart', join(DIR, out)]);
+  const aIn = existsSync(MUSIC) ? ['-stream_loop', '-1', '-i', MUSIC] : AMBIENT;
+  const aIdx = pngs.length; // indeks input audio setelah semua gambar
+  execFileSync('ffmpeg', ['-y', '-v', 'error', ...ins, ...aIn, '-filter_complex', f,
+    '-map', '[final]', '-map', `${aIdx}:a`, '-t', total.toFixed(2),
+    '-af', `afade=t=in:d=1,afade=t=out:st=${(total - 1).toFixed(2)}:d=1`,
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-r', '30', '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', join(DIR, out)]);
 }
 
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
